@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'">
+    <title>TodoList - 学习项目管理</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<div class="page-shell">
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">✓</span>
+            <div>
+                <p class="eyebrow">LEARN BACKEND</p>
+                <h1>TodoList</h1>
+            </div>
+        </div>
+        <div class="user-bar hidden" id="user-bar">
+            <span class="user-chip" id="current-user"></span>
+            <button class="button button-ghost" id="logout-button" type="button">退出</button>
+        </div>
+    </header>
+
+    <main>
+        <div class="message hidden" id="global-message" role="status" aria-live="polite"></div>
+
+        <section class="auth-layout" id="auth-view">
+            <div class="hero">
+                <p class="eyebrow">HTTP · JWT · MYSQL</p>
+                <h2>把待办写进数据库，<br>把登录交给令牌。</h2>
+                <p class="hero-copy">
+                    注册一个账号，登录后创建、完成和整理自己的待办。
+                    这里的页面对应真实后端接口，未登录时无法访问受保护的数据。
+                </p>
+                <ul class="feature-list">
+                    <li><span>01</span> 注册、登录与退出</li>
+                    <li><span>02</span> 修改昵称和密码</li>
+                    <li><span>03</span> 待办新增、编辑、完成与删除</li>
+                </ul>
+            </div>
+
+            <div class="card auth-card">
+                <div class="tab-list" role="tablist" aria-label="账号操作">
+                    <button class="tab-button is-active" id="login-tab" role="tab" type="button"
+                            aria-controls="login-panel" aria-selected="true">登录</button>
+                    <button class="tab-button" id="register-tab" role="tab" type="button"
+                            aria-controls="register-panel" aria-selected="false">注册</button>
+                </div>
+
+                <form class="form" id="login-form" role="tabpanel" aria-labelledby="login-tab">
+                    <div class="field">
+                        <label for="login-username">用户名</label>
+                        <input id="login-username" name="username" type="text" autocomplete="username"
+                               maxlength="50" required placeholder="请输入用户名">
+                    </div>
+                    <div class="field">
+                        <label for="login-password">密码</label>
+                        <input id="login-password" name="password" type="password"
+                               autocomplete="current-password" maxlength="64" required
+                               placeholder="请输入密码">
+                    </div>
+                    <button class="button button-primary button-block" id="login-submit" type="submit">
+                        登录
+                    </button>
+                    <p class="helper-text">登录成功后令牌只保存在当前浏览器标签页。</p>
+                </form>
+
+                <form class="form hidden" id="register-form" role="tabpanel" aria-labelledby="register-tab">
+                    <div class="field">
+                        <label for="register-username">用户名</label>
+                        <input id="register-username" name="username" type="text" autocomplete="username"
+                               minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" required
+                               placeholder="3-30 位字母、数字或下划线">
+                        <p class="helper-text">用户名注册后作为登录标识，不能修改。</p>
+                    </div>
+                    <div class="field">
+                        <label for="register-password">密码</label>
+                        <input id="register-password" name="password" type="password"
+                               autocomplete="new-password" minlength="8" maxlength="64" required
+                               placeholder="至少 8 位">
+                    </div>
+                    <div class="field">
+                        <label for="register-password-confirm">确认密码</label>
+                        <input id="register-password-confirm" type="password"
+                               autocomplete="new-password" minlength="8" maxlength="64" required
+                               placeholder="再次输入密码">
+                    </div>
+                    <div class="field">
+                        <label for="register-nickname">昵称（可选）</label>
+                        <input id="register-nickname" name="nickname" type="text"
+                               autocomplete="nickname" maxlength="50" placeholder="不填写则使用默认用户">
+                    </div>
+                    <button class="button button-primary button-block" id="register-submit" type="submit">
+                        创建账号
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <section class="app-view hidden" id="app-view">
+            <div class="workspace-grid">
+                <section class="card profile-card">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">ACCOUNT</p>
+                            <h2>个人信息</h2>
+                        </div>
+                    </div>
+
+                    <dl class="profile-grid">
+                        <div>
+                            <dt>用户 ID</dt>
+                            <dd id="profile-id">—</dd>
+                        </div>
+                        <div>
+                            <dt>用户名</dt>
+                            <dd id="profile-username">—</dd>
+                        </div>
+                        <div>
+                            <dt>昵称</dt>
+                            <dd id="profile-nickname">—</dd>
+                        </div>
+                    </dl>
+
+                    <form class="form compact-form" id="nickname-form">
+                        <div class="field">
+                            <label for="nickname-input">修改昵称</label>
+                            <input id="nickname-input" name="nickname" type="text" maxlength="50" required
+                                   placeholder="新的昵称">
+                        </div>
+                        <button class="button button-secondary button-block" id="nickname-submit" type="submit">
+                            保存昵称
+                        </button>
+                    </form>
+
+                    <div class="divider"></div>
+
+                    <form class="form compact-form" id="password-form">
+                        <h3>修改密码</h3>
+                        <p class="helper-text">修改成功后，当前令牌立即失效，需要使用新密码重新登录。</p>
+                        <div class="field">
+                            <label for="old-password">原密码</label>
+                            <input id="old-password" type="password" autocomplete="current-password"
+                                   maxlength="64" required>
+                        </div>
+                        <div class="field">
+                            <label for="new-password">新密码</label>
+                            <input id="new-password" type="password" autocomplete="new-password"
+                                   minlength="8" maxlength="64" required placeholder="至少 8 位">
+                        </div>
+                        <div class="field">
+                            <label for="new-password-confirm">确认新密码</label>
+                            <input id="new-password-confirm" type="password" autocomplete="new-password"
+                                   minlength="8" maxlength="64" required>
+                        </div>
+                        <button class="button button-secondary button-block" id="password-submit" type="submit">
+                            修改密码
+                        </button>
+                    </form>
+                </section>
+
+                <div class="todo-column">
+                    <section class="card">
+                        <div class="section-heading">
+                            <div>
+                                <p class="eyebrow">NEW TASK</p>
+                                <h2>新建待办</h2>
+                            </div>
+                        </div>
+                        <form class="form" id="todo-create-form">
+                            <div class="field">
+                                <label for="todo-title">标题</label>
+                                <input id="todo-title" type="text" maxlength="200" required
+                                       placeholder="例如：复习 HTTP 状态码">
+                            </div>
+                            <div class="field">
+                                <label for="todo-description">内容</label>
+                                <textarea id="todo-description" rows="3" maxlength="500"
+                                          placeholder="补充说明（可选）"></textarea>
+                            </div>
+                            <button class="button button-primary button-block" id="todo-create-submit" type="submit">
+                                添加待办
+                            </button>
+                        </form>
+                    </section>
+
+                    <section class="card todo-list-card">
+                        <div class="section-heading">
+                            <div>
+                                <p class="eyebrow">MY TASKS</p>
+                                <h2>我的待办 <span class="count-pill" id="todo-count">0</span></h2>
+                            </div>
+                            <button class="button button-ghost button-small" id="todo-refresh" type="button">
+                                刷新
+                            </button>
+                        </div>
+
+                        <div class="empty-state" id="todo-empty">
+                            <span aria-hidden="true">☐</span>
+                            <p>还没有待办，先创建第一条吧。</p>
+                        </div>
+
+                        <ul class="todo-list" id="todo-list"></ul>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <span>TodoList · Spring Boot + MySQL + JWT</span>
+        <span>仅用于本地学习与验证</span>
+    </footer>
+</div>
+
+<dialog class="edit-dialog" id="edit-dialog">
+    <form class="form" id="edit-form">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">EDIT</p>
+                <h2>编辑待办</h2>
+            </div>
+            <button class="icon-button" id="edit-close" type="button" aria-label="关闭编辑窗口">×</button>
+        </div>
+        <div class="field">
+            <label for="edit-title">标题</label>
+            <input id="edit-title" type="text" maxlength="200" required>
+        </div>
+        <div class="field">
+            <label for="edit-description">内容</label>
+            <textarea id="edit-description" rows="4" maxlength="500"></textarea>
+        </div>
+        <div class="dialog-actions">
+            <button class="button button-ghost" id="edit-cancel" type="button">取消</button>
+            <button class="button button-primary" id="edit-submit" type="submit">保存修改</button>
+        </div>
+    </form>
+</dialog>
+
+<template id="todo-item-template">
+    <li class="todo-item">
+        <div class="todo-main">
+            <div class="todo-title-row">
+                <span class="status-badge"></span>
+                <h3 class="todo-title"></h3>
+            </div>
+            <p class="todo-description"></p>
+            <p class="todo-meta"></p>
+        </div>
+        <div class="todo-actions">
+            <button class="button button-small button-secondary todo-toggle" type="button"></button>
+            <button class="button button-small button-ghost todo-edit" type="button">编辑</button>
+            <button class="button button-small button-danger todo-delete" type="button">删除</button>
+        </div>
+    </li>
+</template>
+</body>
+</html>

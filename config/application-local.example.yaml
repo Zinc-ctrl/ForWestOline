@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/todo_db?useSSL=false&serverTimezone=Asia/Shanghai
+    username: todo_app
+    password: <本地数据库密码>
+
+jwt:
+  secret-key: <至少32字节的随机密钥如4b787711-eebc-4d97-8b02-f35f2e87dab1bb0d5212-e673-48f0-94c5-83ef26adf051>
+  expire-minute: 30

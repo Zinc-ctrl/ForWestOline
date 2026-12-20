@@ -1,0 +1,677 @@
+openapi: 3.0.3
+info:
+  title: TodoList API
+  version: 1.0.0
+  description: |
+    TodoList 后端接口定义。
+
+    - 除注册、登录外，所有接口都需要 `Authorization: Bearer <token>`。
+    - 成功响应为 `code=200`，HTTP 状态与响应体 `code` 保持一致。
+    - 退出和修改密码会使该用户所有旧令牌失效。
+    - 浏览器页面与接口同源，地址为 `http://localhost:8080/`。
+servers:
+  - url: http://localhost:8080
+    description: 本机默认服务地址
+tags:
+  - name: 用户
+    description: 注册、登录、退出与个人信息
+  - name: 待办
+    description: 当前登录用户自己的待办
+security:
+  - bearerAuth: []
+paths:
+  /user/register:
+    post:
+      tags: [用户]
+      operationId: registerUser
+      summary: 注册账号
+      description: |
+        用户名长度 3-30，只允许字母、数字和下划线，且全局唯一。
+        密码长度 8-64。昵称可为空，为空时使用“默认用户”。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              username: alice
+              password: examplePassword123
+              nickname: 爱丽丝
+      responses:
+        '200':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResult'
+              example:
+                code: 200
+                msg: 成功
+                data: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /user/login:
+    post:
+      tags: [用户]
+      operationId: login
+      summary: 登录并获取 JWT
+      description: 用户名不存在和密码错误都返回相同的 401 提示。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: alice
+              password: examplePassword123
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  token: example-jwt-token-not-a-real-credential
+                  user:
+                    id: 1
+                    username: alice
+                    nickname: 爱丽丝
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /user/logout:
+    post:
+      tags: [用户]
+      operationId: logout
+      summary: 退出登录
+      description: 递增当前用户的令牌版本，使该用户所有已签发令牌失效。
+      responses:
+        '200':
+          description: 退出成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResult'
+              example:
+                code: 200
+                msg: 成功
+                data: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /user/info:
+    get:
+      tags: [用户]
+      operationId: getUserInfo
+      summary: 查看当前用户信息
+      responses:
+        '200':
+          description: 当前用户信息
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 1
+                  username: alice
+                  nickname: 爱丽丝
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /user/nickname:
+    put:
+      tags: [用户]
+      operationId: updateNickname
+      summary: 修改当前用户昵称
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNicknameRequest'
+            example:
+              nickname: 新昵称
+      responses:
+        '200':
+          description: 修改后的用户信息
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 1
+                  username: alice
+                  nickname: 新昵称
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /user/password:
+    put:
+      tags: [用户]
+      operationId: updatePassword
+      summary: 修改当前用户密码
+      description: |
+        需要原密码校验。成功后递增令牌版本并重新加密保存密码，
+        当前用户所有旧令牌失效，需要使用新密码重新登录。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePasswordRequest'
+            example:
+              oldPassword: examplePassword123
+              newPassword: newExamplePassword456
+      responses:
+        '200':
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResult'
+              example:
+                code: 200
+                msg: 成功
+                data: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /todo:
+    post:
+      tags: [待办]
+      operationId: createTodo
+      summary: 创建待办
+      description: 归属用户取当前 JWT，不接受客户端传入 userId、完成状态或时间。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoCreateRequest'
+            example:
+              title: 学习 HTTP
+              description: 整理常见状态码
+      responses:
+        '200':
+          description: 创建后的待办
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 10
+                  title: 学习 HTTP
+                  description: 整理常见状态码
+                  isDone: 0
+                  createTime: '2026-12-19T22:00:00'
+                  updateTime: '2026-12-19T22:00:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /todo/list:
+    get:
+      tags: [待办]
+      operationId: listTodos
+      summary: 查询当前用户的待办列表
+      responses:
+        '200':
+          description: 当前用户的待办列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoListResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  - id: 10
+                    title: 学习 HTTP
+                    description: 整理常见状态码
+                    isDone: 0
+                    createTime: '2026-12-19T22:00:00'
+                    updateTime: '2026-12-19T22:00:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /todo/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TodoId'
+    get:
+      tags: [待办]
+      operationId: getTodo
+      summary: 查询当前用户的单条待办
+      responses:
+        '200':
+          description: 待办详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 10
+                  title: 学习 HTTP
+                  description: 整理常见状态码
+                  isDone: 0
+                  createTime: '2026-12-19T22:00:00'
+                  updateTime: '2026-12-19T22:00:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags: [待办]
+      operationId: deleteTodo
+      summary: 删除当前用户的待办
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResult'
+              example:
+                code: 200
+                msg: 成功
+                data: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /todo/content:
+    put:
+      tags: [待办]
+      operationId: updateTodoContent
+      summary: 修改当前用户待办的标题和内容
+      description: 只更新标题和内容，不修改归属用户、完成状态和创建时间。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoContentRequest'
+            example:
+              id: 10
+              title: 学习 HTTP 状态码
+              description: 整理常见状态码
+      responses:
+        '200':
+          description: 修改后的待办
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 10
+                  title: 学习 HTTP 状态码
+                  description: 整理常见状态码
+                  isDone: 0
+                  createTime: '2026-12-19T22:00:00'
+                  updateTime: '2026-12-19T22:03:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /todo/done/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TodoId'
+      - name: isDone
+        in: query
+        required: true
+        description: 完成状态，只允许 0 或 1。
+        schema:
+          type: integer
+          enum: [0, 1]
+          example: 1
+    put:
+      tags: [待办]
+      operationId: updateTodoDone
+      summary: 标记待办完成或未完成
+      responses:
+        '200':
+          description: 修改后的待办
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResult'
+              example:
+                code: 200
+                msg: 成功
+                data:
+                  id: 10
+                  title: 学习 HTTP 状态码
+                  description: 整理常见状态码
+                  isDone: 1
+                  createTime: '2026-12-19T22:00:00'
+                  updateTime: '2026-12-19T22:04:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '登录接口返回的 JWT，使用 Authorization: Bearer <token> 传递。'
+  parameters:
+    TodoId:
+      name: id
+      in: path
+      required: true
+      description: 待办 ID，必须为正整数。
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        example: 10
+  responses:
+    BadRequest:
+      description: 参数不合法
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResult'
+          example:
+            code: 400
+            msg: 参数校验失败：待办标题不能为空
+            data: null
+    Unauthorized:
+      description: 未登录、令牌无效或已失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResult'
+          example:
+            code: 401
+            msg: 未登录或登录已失效
+            data: null
+    NotFound:
+      description: 资源不存在或不属于当前用户
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResult'
+          example:
+            code: 404
+            msg: 找不到这条待办
+            data: null
+    Conflict:
+      description: 用户名已存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResult'
+          example:
+            code: 409
+            msg: 用户名已存在
+            data: null
+    ServerError:
+      description: 数据库或服务器异常
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResult'
+          example:
+            code: 500
+            msg: 数据库操作失败
+            data: null
+  schemas:
+    ApiResult:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code:
+          type: integer
+          example: 200
+        msg:
+          type: string
+          example: 成功
+        data:
+          nullable: true
+          description: 成功时为对应接口的数据；失败时为 null。
+    ErrorResult:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code:
+          type: integer
+          example: 400
+        msg:
+          type: string
+          example: 参数校验失败
+        data:
+          nullable: true
+          description: 固定为 null。
+    UserResult:
+      allOf:
+        - $ref: '#/components/schemas/ApiResult'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/UserDTO'
+    LoginResult:
+      allOf:
+        - $ref: '#/components/schemas/ApiResult'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/LoginVO'
+    TodoResult:
+      allOf:
+        - $ref: '#/components/schemas/ApiResult'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TodoDTO'
+    TodoListResult:
+      allOf:
+        - $ref: '#/components/schemas/ApiResult'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/TodoDTO'
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[A-Za-z0-9_]+$'
+          description: 登录用户名，注册后不可修改。
+          example: alice
+        password:
+          type: string
+          minLength: 8
+          maxLength: 64
+          writeOnly: true
+          example: examplePassword123
+        nickname:
+          type: string
+          maxLength: 50
+          nullable: true
+          description: 不传或为空时使用“默认用户”。
+          example: 爱丽丝
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          example: alice
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+          example: examplePassword123
+    UpdateNicknameRequest:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: 新昵称
+    UpdatePasswordRequest:
+      type: object
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword:
+          type: string
+          minLength: 1
+          writeOnly: true
+          example: examplePassword123
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 64
+          writeOnly: true
+          example: newExamplePassword456
+    TodoCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 学习 HTTP
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          example: 整理常见状态码
+    TodoContentRequest:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 10
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 学习 HTTP 状态码
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          example: 整理常见状态码
+    UserDTO:
+      type: object
+      required: [id, username, nickname]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        username:
+          type: string
+          example: alice
+        nickname:
+          type: string
+          example: 爱丽丝
+    LoginVO:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          example: example-jwt-token-not-a-real-credential
+        user:
+          $ref: '#/components/schemas/UserDTO'
+    TodoDTO:
+      type: object
+      required: [id, title, isDone, createTime, updateTime]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 10
+        title:
+          type: string
+          example: 学习 HTTP
+        description:
+          type: string
+          nullable: true
+          example: 整理常见状态码
+        isDone:
+          type: integer
+          enum: [0, 1]
+          description: 0 表示未完成，1 表示已完成。
+          example: 0
+        createTime:
+          type: string
+          description: 服务器本地时间，格式 yyyy-MM-dd'T'HH:mm:ss。
+          example: '2026-12-19T22:00:00'
+        updateTime:
+          type: string
+          description: 服务器本地时间，格式 yyyy-MM-dd'T'HH:mm:ss。
+          example: '2026-12-19T22:00:00'

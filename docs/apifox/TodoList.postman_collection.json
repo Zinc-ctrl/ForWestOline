@@ -1,0 +1,1134 @@
+{
+  "info": {
+    "_postman_id": "8aad5b4e-8b0f-4a07-9bb6-5a86d1f5d63e",
+    "name": "TodoList - 必调接口与鉴权用例",
+    "description": "从 00 开始按顺序运行。接口定义请导入 docs/openapi.yaml；本集合用于 Apifox/Postman 调试用例。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 初始化运行变量并打开页面",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const suffix = Date.now().toString().slice(-9);",
+              "pm.environment.set(\"usernameA\", \"api_a_\" + suffix);",
+              "pm.environment.set(\"usernameB\", \"api_b_\" + suffix);",
+              "pm.environment.set(\"passwordA\", \"Password123!\");",
+              "pm.environment.set(\"passwordB\", \"Password123!\");",
+              "pm.environment.set(\"newPasswordA\", \"NewPassword456!\");",
+              "pm.environment.set(\"todoTitle\", \"Apifox 调试待办 \" + suffix);",
+              "pm.environment.set(\"todoTitleUpdated\", \"Apifox 调试待办（已编辑）\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"页面可访问\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.text()).to.include('id=\"login-form\"');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/html"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "01 注册用户 A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"注册成功且无密码回传\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.code).to.eql(200);",
+              "  pm.expect(json.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"{{passwordA}}\",\n  \"nickname\": \"调试用户 A\"\n}"
+        }
+      }
+    },
+    {
+      "name": "02 重复注册 A 返回 409",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"重复用户名被拒绝\", function () {",
+              "  pm.response.to.have.status(409);",
+              "  pm.expect(json.code).to.eql(409);",
+              "  pm.expect(json.msg).to.eql(\"用户名已存在\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"{{passwordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "03 注册用户 B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"用户 B 注册成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameB}}\",\n  \"password\": \"{{passwordB}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "04 登录用户 A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"登录 A 返回令牌且不泄露密码\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+              "  pm.expect(json.data.user).to.not.have.property(\"password\");",
+              "});",
+              "pm.environment.set(\"tokenA\", json.data.token);",
+              "pm.environment.set(\"userIdA\", json.data.user.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"{{passwordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "05 登录用户 B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"登录 B 成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "pm.environment.set(\"tokenB\", json.data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameB}}\",\n  \"password\": \"{{passwordB}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "06 错误密码登录 A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"错误密码使用统一失败提示\", function () {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(json.code).to.eql(401);",
+              "  pm.expect(json.msg).to.eql(\"用户名或密码错误\");",
+              "  pm.expect(json.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"wrongPassword1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "07 未登录访问个人信息",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"无令牌请求返回统一 401\", function () {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(json.code).to.eql(401);",
+              "  pm.expect(json.msg).to.eql(\"未登录或登录已失效\");",
+              "  pm.expect(json.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/info",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "08 查看 A 的个人信息",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"A 可以查看自己的信息且无密码\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.username).to.eql(pm.environment.get(\"usernameA\"));",
+              "  pm.expect(json.data).to.not.have.property(\"password\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/info",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "09 A 修改昵称",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"昵称修改成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.nickname).to.eql(\"更新后的昵称 A\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/nickname",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nickname\": \"更新后的昵称 A\"\n}"
+        }
+      }
+    },
+    {
+      "name": "10 A 创建待办",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"创建待办返回完整数据且不暴露 userId\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.id).to.be.a(\"number\");",
+              "  pm.expect(json.data.isDone).to.eql(0);",
+              "  pm.expect(json.data).to.not.have.property(\"userId\");",
+              "  pm.expect(json.data.createTime).to.be.a(\"string\");",
+              "});",
+              "pm.environment.set(\"todoId\", json.data.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{todoTitle}}\",\n  \"description\": \"Apifox 调试用例\"\n}"
+        }
+      }
+    },
+    {
+      "name": "11 A 查询待办列表",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"列表中只有自己的待办\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  const item = json.data.find(todo => todo.id === Number(pm.environment.get(\"todoId\")));",
+              "  pm.expect(item).to.not.be.undefined;",
+              "  pm.expect(item).to.not.have.property(\"userId\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/list",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "12 A 查询待办详情",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"A 可以查询自己的单条待办\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.title).to.eql(pm.environment.get(\"todoTitle\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/{{todoId}}",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "13 B 访问 A 的待办详情",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"越权查看返回 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(json.msg).to.eql(\"找不到这条待办\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/{{todoId}}",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "14 B 尝试修改 A 的待办",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"越权修改返回 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(json.msg).to.eql(\"找不到这条待办\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/content",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{todoId}},\n  \"title\": \"越权修改\",\n  \"description\": \"不应成功\"\n}"
+        }
+      }
+    },
+    {
+      "name": "15 B 尝试删除 A 的待办",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"越权删除返回 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(json.msg).to.eql(\"找不到这条待办\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/{{todoId}}",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "16 A 使用非法完成状态",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"非法 isDone 返回 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(json.msg).to.eql(\"完成状态只能是0或1\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/todo/done/{{todoId}}?isDone=2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todo",
+            "done",
+            "{{todoId}}"
+          ],
+          "query": [
+            {
+              "key": "isDone",
+              "value": "2",
+              "disabled": false
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "17 A 修改待办内容",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"修改内容成功且不暴露内部归属\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.title).to.eql(pm.environment.get(\"todoTitleUpdated\"));",
+              "  pm.expect(json.data).to.not.have.property(\"userId\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/content",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{todoId}},\n  \"title\": \"{{todoTitleUpdated}}\",\n  \"description\": \"编辑后的内容\"\n}"
+        }
+      }
+    },
+    {
+      "name": "18 A 标记待办完成",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"标记完成成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.isDone).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/todo/done/{{todoId}}?isDone=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todo",
+            "done",
+            "{{todoId}}"
+          ],
+          "query": [
+            {
+              "key": "isDone",
+              "value": "1",
+              "disabled": false
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "19 A 使用错误原密码修改密码",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"错误原密码被拒绝\", function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(json.msg).to.eql(\"原密码错误\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"oldPassword\": \"wrongOldPassword\",\n  \"newPassword\": \"{{newPasswordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "20 A 修改密码",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"密码修改成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"oldPassword\": \"{{passwordA}}\",\n  \"newPassword\": \"{{newPasswordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "21 A 旧令牌在改密后失效",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"改密后旧令牌返回 401\", function () {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(json.code).to.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/info",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "22 A 使用旧密码登录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"旧密码不能再登录\", function () {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(json.msg).to.eql(\"用户名或密码错误\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"{{passwordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "23 A 使用新密码登录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"新密码登录成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "pm.environment.set(\"tokenA\", json.data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{usernameA}}\",\n  \"password\": \"{{newPasswordA}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "24 A 删除待办",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"删除成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/todo/{{todoId}}",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "25 A 退出登录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"退出成功\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/logout",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "26 A 退出后旧令牌失效",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test(\"退出后旧令牌返回 401\", function () {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(json.code).to.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/info",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    },
+    {
+      "name": "27 B 的令牌在 A 退出后仍有效",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"用户 A 退出不影响用户 B\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/user/info",
+        "body": {
+          "mode": "raw"
+        }
+      }
+    }
+  ]
+}
